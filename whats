@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Watts-Together | 왓츠투게더</title>
+    
+    <!-- React Core -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Prop-types -->
+    <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+    
+    <!-- Recharts -->
+    <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Framer Motion -->
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+
+    <style>
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: #111;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            overflow: hidden;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none; 
+            background: transparent; 
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #FF8A00;
+            cursor: pointer;
+            margin-top: -10px; 
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #E5E7EB;
+            border-radius: 2px;
+        }
+
+        .phone-frame {
+            max-width: 420px;
+            margin: 0 auto;
+            background: #f9fafb;
+            height: 100vh;
+            position: relative;
+            box-shadow: 0 0 40px rgba(0,0,0,0.5);
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        .phone-frame::-webkit-scrollbar { display: none; }
+        
+        /* Scan Animation */
+        .scan-line {
+            width: 100%;
+            height: 2px;
+            background: #FF8A00;
+            box-shadow: 0 0 10px #FF8A00;
+            position: absolute;
+            top: 0;
+            left: 0;
+            animation: scan 2s infinite linear;
+        }
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend } = window.Recharts || {};
+        const { motion, AnimatePresence } = window.Motion || {};
+
+        // --- Icons (SVG Paths) ---
+        const iconPaths = {
+            Zap: <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />,
+            ArrowRight: <><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></>,
+            Bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></>,
+            TrendingDown: <><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></>,
+            Heart: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5 4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>,
+            BarChart2: <><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></>,
+            Trees: <><path d="M10 10v.2A3 3 0 0 1 8.9 16v0H5v0h0a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .9-1.7l-3.5-6a1 1 0 0 0-1.7 0l-3.5 6a1 1 0 0 0 .9 1.7L9.4 9"/></>,
+            Users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>,
+            Trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
+            Check: <polyline points="20 6 9 17 4 12"/>,
+            Circle: <circle cx="12" cy="12" r="10"/>,
+            Plug: <><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></>,
+            Thermometer: <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>,
+            Clock: <><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,
+            Wallet: <><path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"/><path d="M4 6v12c0 1.1.9 2 2 2h14v-4"/><path d="M18 12a2 2 0 0 0-2 2c0 1.1.9 2 2 2h4v-4h-4z"/></>,
+            Gift: <><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></>,
+            Plus: <><path d="M5 12h14"/><path d="M12 5v14"/></>,
+            X: <><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>,
+            Building2: <><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></>,
+            User: <><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>,
+            Target: <><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></>,
+            CreditCard: <><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></>,
+            Moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>,
+            ChevronRight: <path d="m9 18 6-6-6-6"/>,
+            HelpCircle: <><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></>,
+            LogOut: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></>,
+            Home: <><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></>,
+            Gamepad2: <><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.3 2.86a8.89 8.89 0 1 1-10.6 0Z"/></>,
+            CheckCircle2: <><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></>,
+            Camera: <><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></>,
+            ScanLine: <><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></>,
+            FileText: <><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></>,
+            Info: <><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></>,
+            Sparkles: <><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M9 3v4"/><path d="M3 5h4"/><path d="M3 9h4"/></>,
+            Crown: <><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></>
+        };
+
+        const Icon = ({ name, size = 24, color = "currentColor", className="", strokeWidth=2 }) => {
+            const content = iconPaths[name];
+            if (!content) return null;
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}>
+                    {content}
+                </svg>
+            );
+        };
+
+        // --- Toast Component ---
+        const Toast = ({ message, onClose }) => {
+            useEffect(() => {
+                const timer = setTimeout(onClose, 3000); // 3초로 연장
+                return () => clearTimeout(timer);
+            }, [onClose]);
+
+            return (
+                <motion.div 
+                    initial={{ y: 50, opacity: 0 }} 
+                    animate={{ y: 0, opacity: 1 }} 
+                    exit={{ y: 20, opacity: 0 }}
+                    className="fixed bottom-24 left-4 right-4 bg-gray-900/90 text-white px-5 py-4 rounded-2xl text-sm font-medium shadow-2xl z-50 backdrop-blur-md border border-white/10 flex items-start"
+                >
+                    <div className="bg-white/20 p-2 rounded-full mr-3 shrink-0">
+                        <Icon name="Heart" size={16} className="text-pink-300" />
+                    </div>
+                    <div className="whitespace-pre-line leading-relaxed">{message}</div>
+                </motion.div>
+            );
+        };
+
+        // --- Corporate Leaderboard Component ---
+        const CorporateLeaderboard = () => {
+            const companies = [
+                { id: 1, name: '삼성전자', amount: 154200000, color: 'bg-blue-600', logo: 'S' },
+                { id: 2, name: '현대자동차', amount: 128500000, color: 'bg-blue-900', logo: 'H' },
+                { id: 3, name: 'SK하이닉스', amount: 98200000, color: 'bg-red-600', logo: 'SK' },
+                { id: 4, name: 'LG에너지솔루션', amount: 56000000, color: 'bg-pink-600', logo: 'LG' },
+            ];
+
+            return (
+                <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm mt-6">
+                    <div className="flex items-center justify-between mb-4">
+                        <h3 className="font-bold text-gray-800 flex items-center">
+                            <Icon name="Crown" size={18} className="text-yellow-500 mr-2" />
+                            기업 ESG 기부 랭킹
+                        </h3>
+                        <span className="text-[10px] text-gray-400">실시간 집계</span>
+                    </div>
+                    <div className="space-y-3">
+                        {companies.map((corp, index) => (
+                            <div key={corp.id} className="flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <span className={`w-5 text-center font-bold text-sm ${index < 3 ? 'text-gray-800' : 'text-gray-400'}`}>{index + 1}</span>
+                                    <div className={`w-8 h-8 ${corp.color} rounded-lg flex items-center justify-center text-white text-[10px] font-bold ml-2 mr-3`}>
+                                        {corp.logo}
+                                    </div>
+                                    <span className="text-sm font-medium text-gray-700">{corp.name}</span>
+                                </div>
+                                <span className="text-sm font-bold text-gray-900">{(corp.amount / 10000).toLocaleString()}만원</span>
+                            </div>
+                        ))}
+                    </div>
+                    <button className="w-full mt-4 text-xs text-gray-400 text-center flex items-center justify-center hover:text-orange-500 transition">
+                        전체 순위 보기 <Icon name="ChevronRight" size={12} />
+                    </button>
+                </div>
+            );
+        };
+
+        // --- Bill Scanner Component ---
+        const BillScanner = ({ onClose, onScanComplete }) => {
+            const [scanning, setScanning] = useState(false);
+            const [step, setStep] = useState('camera'); 
+
+            const handleScan = () => {
+                setScanning(true);
+                setTimeout(() => {
+                    setStep('analyzing');
+                    setTimeout(() => {
+                        setStep('result');
+                        setScanning(false);
+                    }, 1500);
+                }, 2000);
+            };
+
+            return (
+                <div className="fixed inset-0 z-50 bg-black flex flex-col">
+                    <div className="absolute top-0 w-full p-4 flex justify-between z-10">
+                        <button onClick={onClose} className="text-white"><Icon name="X" size={28} /></button>
+                        <span className="text-white font-bold">고지서 스캔</span>
+                        <button className="text-white"><Icon name="Info" size={28} /></button>
+                    </div>
+
+                    {step === 'camera' && (
+                        <div className="flex-1 relative flex flex-col items-center justify-center">
+                            <div className="w-64 h-80 border-2 border-white/30 rounded-2xl relative overflow-hidden">
+                                {scanning && <div className="scan-line"></div>}
+                                <div className="absolute inset-0 flex items-center justify-center text-white/50 text-xs text-center p-4">
+                                    종이 고지서의 <br/>[당월 사용량] 부분을<br/>비춰주세요.
+                                </div>
+                                <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-orange-500"></div>
+                                <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-orange-500"></div>
+                                <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-orange-500"></div>
+                                <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-orange-500"></div>
+                            </div>
+                            <button onClick={handleScan} disabled={scanning} className="mt-12 w-20 h-20 bg-white rounded-full border-4 border-gray-300 flex items-center justify-center">
+                                <div className="w-16 h-16 bg-orange-500 rounded-full"></div>
+                            </button>
+                        </div>
+                    )}
+
+                    {step === 'analyzing' && (
+                        <div className="flex-1 flex flex-col items-center justify-center text-white">
+                            <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: "linear" }} className="mb-4">
+                                <Icon name="Zap" size={48} className="text-orange-500" />
+                            </motion.div>
+                            <h3 className="text-xl font-bold">AI 분석 중...</h3>
+                            <p className="text-sm text-gray-400 mt-2">사용량 데이터를 추출하고 있습니다.</p>
+                        </div>
+                    )}
+
+                    {step === 'result' && (
+                        <motion.div initial={{ y: 100 }} animate={{ y: 0 }} className="flex-1 bg-gray-900 pt-20 px-6 pb-10 flex flex-col justify-end rounded-t-3xl mt-20">
+                            <div className="bg-white rounded-2xl p-6 mb-6">
+                                <div className="flex items-center mb-4">
+                                    <div className="bg-green-100 p-2 rounded-full mr-3"><Icon name="CheckCircle2" className="text-green-600"/></div>
+                                    <h3 className="font-bold text-lg text-gray-800">인식 완료!</h3>
+                                </div>
+                                <div className="space-y-3 text-sm text-gray-600">
+                                    <div className="flex justify-between"><span>고지서 발행월</span><span className="font-bold">2024년 5월</span></div>
+                                    <div className="flex justify-between"><span>당월 사용량</span><span className="font-bold text-gray-900">305 kWh</span></div>
+                                    <div className="flex justify-between"><span>전년 동월 대비</span><span className="font-bold text-green-600">-45 kWh (절약 성공)</span></div>
+                                    <div className="border-t border-gray-100 my-2"></div>
+                                    <div className="flex justify-between items-center"><span className="font-bold text-orange-500">예상 캐시백</span><span className="text-xl font-extrabold text-gray-900">2,500 원</span></div>
+                                </div>
+                            </div>
+                            <button onClick={() => onScanComplete(2500)} className="w-full bg-orange-500 text-white font-bold py-4 rounded-xl text-lg hover:bg-orange-600 transition">이 금액으로 기부하기</button>
+                        </motion.div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- Main Logic & Components ---
+        const AVG_USAGE = 350; 
+        const USER_NAME = "김한전";
+        
+        const calculateCashbackLogic = (currentUsage) => {
+            const saved = AVG_USAGE - currentUsage;
+            if (saved <= 0) return { rate: 0, amount: 0, tier: 0, corporateBonus: 0 };
+            const reductionRate = (saved / AVG_USAGE) * 100;
+            let unitPrice = reductionRate < 3 ? 0 : reductionRate < 5 ? 30 : reductionRate < 10 ? 60 : reductionRate < 20 ? 80 : 100; 
+            const amount = Math.floor(saved * unitPrice);
+            return {
+                rate: reductionRate.toFixed(1),
+                amount: amount,
+                tier: unitPrice,
+                corporateBonus: Math.floor(amount * 0.1)
+            };
+        };
+
+        const Dashboard = ({ usage, setUsage, cashbackData, setTab, onOpenScanner, showToast }) => {
+            const chartData = [
+                { name: '1주', avg: 80, cur: (usage * 0.22).toFixed(0) },
+                { name: '2주', avg: 170, cur: (usage * 0.45).toFixed(0) },
+                { name: '3주', avg: 260, cur: (usage * 0.75).toFixed(0) },
+                { name: '4주', avg: AVG_USAGE, cur: usage },
+            ];
+
+            const [showNoti, setShowNoti] = useState(false);
+            const [expandedNews, setExpandedNews] = useState(null);
+
+            return (
+                <div className="space-y-6 pb-8 relative">
+                    <div className="flex justify-between items-center px-5 pt-6">
+                        <div><p className="text-gray-500 text-xs font-medium">에너지 히어로</p><h2 className="text-xl font-bold text-gray-800">{USER_NAME}님</h2></div>
+                        <div className="flex items-center space-x-3">
+                            <button onClick={onOpenScanner} className="bg-gray-900 text-white p-2 rounded-full hover:bg-gray-700 transition shadow-lg"><Icon name="Camera" size={20} /></button>
+                            <div className="relative">
+                                <div onClick={() => setShowNoti(!showNoti)} className="bg-orange-50 p-2 rounded-full cursor-pointer hover:bg-orange-100 transition"><Icon name="Bell" size={20} className="text-orange-500" /><span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span></div>
+                                {showNoti && (
+                                    <div className="absolute right-0 top-10 w-64 bg-white rounded-xl shadow-xl border border-gray-100 z-30 p-3">
+                                        <h4 className="text-xs font-bold text-gray-500 mb-2">알림</h4>
+                                        <div className="space-y-2">
+                                            <div className="flex items-start p-2 hover:bg-gray-50 rounded-lg cursor-pointer" onClick={() => showToast("알림 상세 이동")}>
+                                                <div className="w-2 h-2 bg-orange-500 rounded-full mt-1.5 mr-2 shrink-0"></div>
+                                                <div><p className="text-xs font-bold">캐시백 도착</p><p className="text-[10px] text-gray-400">지난달 3,500원이 적립되었습니다.</p></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="mx-5 bg-white rounded-3xl shadow-xl shadow-orange-500/10 border border-orange-100 p-6 relative overflow-hidden">
+                        <div className="absolute -top-10 -right-10 w-40 h-40 bg-gradient-to-br from-orange-400/20 to-transparent rounded-full blur-2xl"></div>
+                        <div className="relative z-10">
+                            <div className="flex justify-between items-start mb-4">
+                                <div><span className="text-xs font-bold text-orange-600 bg-orange-100 px-2 py-1 rounded mb-2 inline-block">Real-time Sim</span><h3 className="text-2xl font-extrabold text-gray-800">{cashbackData.amount.toLocaleString()}<span className="text-sm text-gray-500 font-normal"> 원</span></h3><p className="text-xs text-gray-400">이번 달 예상 캐시백</p></div>
+                                <div className="text-right"><div className="flex items-center justify-end text-green-500 font-bold"><Icon name="TrendingDown" size={16} className="mr-1"/>{cashbackData.rate}%</div><p className="text-xs text-gray-400">절감률</p></div>
+                            </div>
+                            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 mb-4">
+                                <div className="flex justify-between text-xs text-gray-500 mb-2 font-medium"><span>현재 {usage}kWh</span><span>목표 250kWh</span></div>
+                                <input type="range" min="200" max="450" value={usage} onChange={(e) => setUsage(Number(e.target.value))} className="w-full accent-orange-500" />
+                            </div>
+                            <div className="bg-indigo-50 border border-indigo-100 p-3 rounded-xl flex items-start mb-4">
+                                <div className="bg-white p-1.5 rounded-full shadow-sm mr-2 shrink-0"><Icon name="Sparkles" size={16} className="text-indigo-500" /></div>
+                                <p className="text-xs text-indigo-900 font-medium leading-relaxed">💡 팁: 현재 사용량 추세라면 에어컨 온도를 1도만 높여도 약 4.7% 더 절약할 수 있어요!</p>
+                            </div>
+                            {cashbackData.amount > 0 && (
+                                <motion.button initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={() => setTab('donate')} className="w-full mt-2 bg-gray-900 text-white py-3 rounded-xl text-sm font-bold flex justify-center items-center hover:bg-gray-800 transition shadow-lg">
+                                    <Icon name="Heart" size={16} className="mr-2 text-pink-500" />지금 바로 기부하고 2배 만들기
+                                </motion.button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="px-5">
+                        <h3 className="font-bold text-gray-800 mb-3 text-sm flex items-center"><Icon name="BarChart2" size={16} className="mr-2 text-gray-400"/>사용량 추이 (kWh)</h3>
+                        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 h-56">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={chartData} margin={{ top: 5, right: 5, bottom: 5, left: -20 }}>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                    <XAxis dataKey="name" tick={{fontSize: 10, fill: '#9ca3af'}} axisLine={false} tickLine={false} />
+                                    <YAxis tick={{fontSize: 10, fill: '#9ca3af'}} axisLine={false} tickLine={false} />
+                                    <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', fontSize: '12px' }} />
+                                    <Legend wrapperStyle={{fontSize: '10px', paddingTop: '10px'}} />
+                                    <Line type="monotone" dataKey="avg" name="평균 사용량" stroke="#cbd5e1" strokeWidth={2} dot={false} />
+                                    <Line type="monotone" dataKey="cur" name="현재 사용량" stroke="#FF8A00" strokeWidth={3} dot={false} activeDot={{ r: 5 }} animationDuration={300} />
+                                    <ReferenceLine y={AVG_USAGE} stroke="#e5e7eb" strokeDasharray="3 3" label={{ value: '평균', position: 'insideTopRight', fill: '#9ca3af', fontSize: 10 }} />
+                                </LineChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+
+                    {/* Our Value Section */}
+                    <div className="px-5">
+                         <h3 className="font-bold text-gray-800 mb-3 text-sm">Our Value</h3>
+                         <div className="grid grid-cols-2 gap-3">
+                            <div className="bg-green-50 p-4 rounded-2xl border border-green-100 cursor-pointer hover:bg-green-100 transition" onClick={() => showToast("탄소 중립 실천 페이지로 이동")}>
+                                <div className="text-green-600 mb-2"><Icon name="Trees" size={24} /></div>
+                                <p className="text-xs text-green-800 font-bold">탄소 중립 실천</p>
+                                <p className="text-[10px] text-green-600 mt-1">당신의 절약이 나무를 심습니다.</p>
+                            </div>
+                             <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100 cursor-pointer hover:bg-blue-100 transition" onClick={() => showToast("에너지 나눔 페이지로 이동")}>
+                                <div className="text-blue-600 mb-2"><Icon name="Users" size={24} /></div>
+                                <p className="text-xs text-blue-800 font-bold">에너지 나눔</p>
+                                <p className="text-[10px] text-blue-600 mt-1">절감액은 취약계층의 빛이 됩니다.</p>
+                            </div>
+                         </div>
+                    </div>
+
+                    {/* Today's News */}
+                    <div className="px-5 pb-8">
+                        <div className="flex justify-between items-center mb-3">
+                            <h3 className="font-bold text-gray-800 text-sm">오늘의 에너지 뉴스</h3>
+                            <span className="text-xs text-gray-400 cursor-pointer hover:text-orange-500" onClick={() => showToast("뉴스 더보기")}>더보기</span>
+                        </div>
+                        <div className="space-y-3">
+                            {[
+                                { id: 1, title: "올 여름 역대급 폭염 예상, 전력 수급 비상", source: "에너지경제", time: "2시간 전", detail: "기상청에 따르면 올 여름 기온이 평년보다 높을 확률이 50% 이상입니다. 전력 거래소는 예비 전력 확보에 만전을 기하고 있습니다." },
+                                { id: 2, title: "한전, 에너지 캐시백 참여자 100만 돌파", source: "K-News", time: "5시간 전", detail: "국민적인 에너지 절약 동참으로 캐시백 지급액이 역대 최대를 기록했습니다. 참여 가구당 평균 12,000원을 돌려받았습니다." }
+                            ].map((news) => (
+                                <motion.div 
+                                    key={news.id} 
+                                    layout
+                                    onClick={() => setExpandedNews(expandedNews === news.id ? null : news.id)}
+                                    className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 cursor-pointer overflow-hidden active:scale-[0.99] transition-transform"
+                                >
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <p className="text-sm font-medium text-gray-800 line-clamp-1">{news.title}</p>
+                                            <p className="text-xs text-gray-400 mt-1">{news.source} • {news.time}</p>
+                                        </div>
+                                        <div className="w-10 h-10 bg-gray-100 rounded-lg flex-shrink-0 ml-3 flex items-center justify-center text-gray-300">
+                                            <Icon name="FileText" size={20}/>
+                                        </div>
+                                    </div>
+                                    {expandedNews === news.id && (
+                                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-3 pt-3 border-t border-gray-50 text-xs text-gray-600 leading-relaxed">
+                                            {news.detail}
+                                        </motion.div>
+                                    )}
+                                </motion.div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Donation = ({ cashbackData, onDonate, showToast }) => {
+            const [showModal, setShowModal] = useState(false);
+            const [donationType, setDonationType] = useState(null); 
+
+            // Impact Calculation Logic
+            const calculateImpact = (amount) => {
+                const households = Math.max(1, Math.floor(amount / 3000));
+                return `${USER_NAME}님의 이번 달 절약으로\n독거노인 ${households}가구가 오늘 밤 따뜻한\n전기장판을 사용할 수 있습니다.`;
+            };
+
+            const confirmDonation = () => {
+                const finalAmount = donationType === 'DOUBLE' ? cashbackData.amount * 2 : cashbackData.corporateBonus;
+                onDonate(finalAmount);
+                setShowModal(false);
+                
+                // Show Impact Toast
+                const impactMsg = calculateImpact(finalAmount);
+                showToast(impactMsg);
+            };
+
+            return (
+                <div className="pt-6 px-5 pb-8">
+                    <h2 className="text-2xl font-bold mb-2">가치 있는 선택 <span className="text-orange-500">🤝</span></h2>
+                    <p className="text-gray-500 mb-6 text-sm">적립된 캐시백을 어떻게 사용할까요?</p>
+
+                    <div className="space-y-4">
+                        <motion.div whileTap={{ scale: 0.98 }} onClick={() => { setDonationType('ME'); setShowModal(true); }} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm relative overflow-hidden group cursor-pointer">
+                            <div className="flex justify-between items-start">
+                                <div><h3 className="text-lg font-bold text-gray-800">내 계좌로 받기</h3><p className="text-xs text-gray-400 mb-4">그래도 기부는 계속됩니다.</p><div className="flex items-baseline space-x-2"><span className="text-2xl font-bold text-gray-900">{cashbackData.amount.toLocaleString()}원</span></div></div>
+                                <div className="bg-gray-100 p-3 rounded-full text-gray-500"><Icon name="Wallet" size={24}/></div>
+                            </div>
+                            <div className="mt-4 bg-gray-50 p-3 rounded-xl flex items-center justify-between border border-gray-100">
+                                <div className="flex items-center text-xs text-gray-600 font-medium"><span className="bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded mr-2 text-[10px]">Bonus</span>기업이 대신 기부해요</div><span className="text-sm font-bold text-green-600">+{cashbackData.corporateBonus.toLocaleString()}원</span>
+                            </div>
+                        </motion.div>
+
+                        <motion.div whileTap={{ scale: 0.98 }} onClick={() => { setDonationType('DOUBLE'); setShowModal(true); }} className="bg-gradient-to-br from-orange-500 to-pink-500 p-5 rounded-2xl shadow-lg text-white relative overflow-hidden cursor-pointer">
+                            <div className="absolute top-0 right-0 p-4 opacity-20"><Icon name="Gift" size={100}/></div>
+                            <div className="relative z-10">
+                                <div className="flex justify-between items-center mb-3"><span className="bg-white/20 text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm">추천</span></div>
+                                <h3 className="text-xl font-bold mb-1">더블 기부하기 (x2)</h3>
+                                <p className="text-sm text-white/80 mb-6">기업 매칭으로 임팩트가 2배!</p>
+                                <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20">
+                                    <div className="flex justify-between items-center mb-2 text-sm opacity-80"><span>내 캐시백</span><span>기업 매칭</span></div>
+                                    <div className="flex justify-between items-center font-bold text-lg mb-2"><span>{cashbackData.amount.toLocaleString()}</span><Icon name="Plus" size={16} /><span>{cashbackData.amount.toLocaleString()}</span></div>
+                                    <div className="border-t border-white/20 my-2"></div>
+                                    <div className="flex justify-between items-center"><span className="text-sm">총 기부액</span><span className="text-2xl font-extrabold text-yellow-300">{(cashbackData.amount * 2).toLocaleString()}원</span></div>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </div>
+
+                    {/* Corporate Leaderboard */}
+                    <CorporateLeaderboard />
+
+                    <AnimatePresence>
+                        {showModal && (
+                            <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 backdrop-blur-sm">
+                                <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className="bg-white w-full max-w-sm rounded-3xl p-6 relative">
+                                    <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400"><Icon name="X" size={24} /></button>
+                                    {donationType === 'DOUBLE' ? (
+                                        <div className="text-center">
+                                            <div className="inline-flex space-x-2 mb-4"><div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center text-orange-500"><Icon name="User" /></div><div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-500"><Icon name="Building2" /></div></div>
+                                            <h3 className="text-xl font-bold text-gray-900 mb-2">함께 만드는 기적</h3>
+                                            <p className="text-gray-500 text-sm mb-6">고객님의 {cashbackData.amount.toLocaleString()}원에 기업이 {cashbackData.amount.toLocaleString()}원을 더해 총 <span className="text-orange-600 font-bold text-lg">{(cashbackData.amount * 2).toLocaleString()}원</span>을 전달합니다.</p>
+                                            <button onClick={confirmDonation} className="w-full bg-orange-500 text-white font-bold py-3 rounded-xl hover:bg-orange-600 transition shadow-lg shadow-orange-500/30">멋져요! 기부하기</button>
+                                        </div>
+                                    ) : (
+                                        <div className="text-center">
+                                            <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-500"><Icon name="Wallet" /></div>
+                                            <h3 className="text-xl font-bold text-gray-900 mb-2">계좌 입금 확인</h3>
+                                            <p className="text-gray-500 text-sm mb-6">{cashbackData.amount.toLocaleString()}원이 계좌로 입금됩니다.<br/><span className="text-xs text-green-600 bg-green-50 px-2 py-1 rounded mt-2 inline-block">+ 기업 추가 기부 {cashbackData.corporateBonus.toLocaleString()}원</span></p>
+                                            <button onClick={confirmDonation} className="w-full bg-gray-900 text-white font-bold py-3 rounded-xl hover:bg-gray-800 transition">입금 받기</button>
+                                        </div>
+                                    )}
+                                </motion.div>
+                            </div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            );
+        };
+
+        const Missions = ({ showToast }) => {
+            const [missions, setMissions] = useState([
+                { id: 1, title: "안 쓰는 플러그 뽑기", point: 50, done: false, icon: "Plug" },
+                { id: 2, title: "에어컨 온도 1도 올리기", point: 100, done: true, icon: "Thermometer" },
+                { id: 3, title: "피크타임 전력 피하기", point: 150, done: false, icon: "Clock" },
+            ]);
+            
+            const toggleMission = (id) => {
+                setMissions(missions.map(m => {
+                    if (m.id === id) {
+                        const newStatus = !m.done;
+                        if (newStatus) showToast("경험치 +10 획득!");
+                        return { ...m, done: newStatus };
+                    }
+                    return m;
+                }));
+            };
+
+            const generateAiMission = () => {
+                const newMission = { id: Date.now(), title: "✨ 대기전력 차단 챌린지", point: 200, done: false, icon: "Sparkles" };
+                setMissions(prev => [newMission, ...prev]);
+                showToast("새로운 AI 미션이 도착했습니다!");
+            };
+
+            return (
+                <div className="space-y-6 pt-6 px-5 pb-8">
+                    <h2 className="text-2xl font-bold text-gray-800">미션 & 레벨 <span className="text-orange-500">🎮</span></h2>
+                    <div className="bg-gray-900 rounded-2xl p-5 text-white shadow-xl relative overflow-hidden">
+                        <div className="flex items-center justify-between mb-4 relative z-10">
+                            <div className="flex items-center"><div className="w-12 h-12 bg-gradient-to-tr from-yellow-400 to-orange-500 rounded-full flex items-center justify-center font-bold text-xl border-2 border-white/20 shadow-lg">3</div><div className="ml-3"><p className="text-xs text-orange-300 font-bold uppercase tracking-wider">Level 3</p><p className="font-bold text-lg">에너지 지킴이</p></div></div>
+                            <div className="text-right"><p className="text-xs text-gray-400">Streak</p><p className="text-xl font-bold text-orange-400">🔥 4일째</p></div>
+                        </div>
+                        <Icon name="Trophy" size={100} className="absolute -bottom-4 -right-4 text-white/5 rotate-12" />
+                    </div>
+                    <div>
+                        <div className="flex justify-between items-center mb-3">
+                            <h3 className="font-bold text-gray-800 text-sm">오늘의 퀘스트</h3>
+                            <button onClick={generateAiMission} className="text-xs bg-purple-100 text-purple-700 px-3 py-1.5 rounded-full font-bold flex items-center hover:bg-purple-200 transition"><Icon name="Sparkles" size={12} className="mr-1"/>AI 미션 받기</button>
+                        </div>
+                        <div className="space-y-3">
+                            {missions.map(mission => (
+                                <motion.div layout key={mission.id} whileTap={{ scale: 0.98 }} onClick={() => toggleMission(mission.id)} className={`p-4 rounded-xl flex items-center justify-between cursor-pointer border transition-all ${mission.done ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-100 shadow-sm hover:border-orange-200'}`}>
+                                    <div className="flex items-center">
+                                        <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 transition-colors ${mission.done ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-400'}`}><Icon name={mission.icon === "Sparkles" ? "Sparkles" : mission.done ? "Check" : "Circle"} size={20} className={mission.icon === "Sparkles" && !mission.done ? "text-purple-500" : ""} /></div>
+                                        <div><p className={`font-medium text-sm ${mission.done ? 'text-gray-500 line-through' : 'text-gray-800'}`}>{mission.title}</p><p className="text-xs text-gray-400">{mission.icon === "Sparkles" ? "AI Generated Mission" : "매일 참여 가능"}</p></div>
+                                    </div>
+                                    <span className={`text-xs font-bold px-2 py-1 rounded-md ${mission.icon === "Sparkles" ? "text-purple-600 bg-purple-100" : "text-orange-600 bg-orange-100"}`}>+{mission.point} XP</span>
+                                </motion.div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Settings = ({ showToast, setLoggedIn }) => {
+            return (
+                <div className="pt-6 px-5 pb-8 space-y-6">
+                    <h2 className="text-2xl font-bold text-gray-800">마이페이지</h2>
+                    <div className="flex items-center space-x-4 bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"><div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center text-2xl">😎</div><div><p className="font-bold text-lg">{USER_NAME}</p><p className="text-xs text-gray-500">kepco_user@email.com</p><span className="text-[10px] bg-orange-100 text-orange-600 px-2 py-0.5 rounded font-bold mt-1 inline-block">Platinum Tier</span></div></div>
+                    <div className="space-y-2">
+                        {[{ icon: "Bell", label: "알림 설정", value: "ON" }, { icon: "Target", label: "목표 사용량 수정", value: "250 kWh" }, { icon: "CreditCard", label: "계좌 관리", value: "우리은행" }, { icon: "Moon", label: "다크 모드", value: "OFF" }].map((item, idx) => (
+                            <div key={idx} onClick={() => showToast(`${item.label} 변경됨`)} className="bg-white p-4 rounded-xl border border-gray-100 flex justify-between items-center cursor-pointer hover:bg-gray-50 active:scale-95 transition"><div className="flex items-center"><Icon name={item.icon} size={18} className="text-gray-500 mr-3" /><span className="text-sm font-medium text-gray-700">{item.label}</span></div><span className="text-xs text-gray-400 font-medium flex items-center">{item.value} <Icon name="ChevronRight" size={14} className="ml-1"/></span></div>
+                        ))}
+                    </div>
+                    <div onClick={() => setLoggedIn(false)} className="bg-white p-4 rounded-xl border border-gray-100 flex justify-between items-center text-red-500 cursor-pointer hover:bg-red-50"><div className="flex items-center"><Icon name="LogOut" size={18} className="mr-3" /><span className="text-sm font-medium">로그아웃</span></div></div>
+                </div>
+            );
+        };
+
+        const LoginScreen = ({ onLogin }) => {
+            return (
+                <div className="h-full flex flex-col justify-center px-8 bg-white">
+                    <div className="mb-10 text-center"><div className="inline-block bg-orange-100 p-3 rounded-2xl mb-4"><Icon name="Zap" size={32} className="text-orange-600" /></div><h2 className="text-2xl font-bold text-gray-900">환영합니다!</h2><p className="text-gray-500 text-sm mt-1">지구를 지키는 작은 실천, 왓츠투게더</p></div>
+                    <div className="space-y-4"><input type="text" placeholder="kepco_user" className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3" /><input type="password" placeholder="••••••••" className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3" /><button onClick={onLogin} className="w-full bg-orange-500 text-white font-bold py-4 rounded-xl shadow-lg hover:bg-orange-600 active:scale-95 transition mt-6 flex justify-center items-center">로그인<Icon name="ArrowRight" size={18} className="ml-2" /></button></div>
+                </div>
+            );
+        };
+
+        const SplashScreen = ({ onFinish }) => {
+            useEffect(() => { const timer = setTimeout(onFinish, 2000); return () => clearTimeout(timer); }, []);
+            return (
+                <div className="absolute inset-0 z-50 bg-gradient-to-br from-orange-500 to-orange-600 flex flex-col items-center justify-center text-white">
+                    <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white p-4 rounded-full mb-4 shadow-xl"><Icon name="Zap" size={48} className="text-orange-500" /></motion.div>
+                    <h1 className="text-3xl font-extrabold tracking-tight">Watts-Together</h1>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [loading, setLoading] = useState(true);
+            const [loggedIn, setLoggedIn] = useState(false);
+            const [activeTab, setActiveTab] = useState('home');
+            const [showScanner, setShowScanner] = useState(false);
+            const [toastMsg, setToastMsg] = useState(null);
+            const [usage, setUsage] = useState(310);
+            const [cashbackData, setCashbackData] = useState({ rate: 0, amount: 0, tier: 0, corporateBonus: 0 });
+            const [totalDonated, setTotalDonated] = useState(0);
+
+            useEffect(() => { setCashbackData(calculateCashbackLogic(usage)); }, [usage]);
+
+            const handleScanComplete = (amount) => {
+                setShowScanner(false);
+                setCashbackData({ ...cashbackData, amount: amount, corporateBonus: Math.floor(amount * 0.1) });
+                setActiveTab('donate');
+                showToast("고지서 데이터가 반영되었습니다.");
+            };
+
+            const showToast = (msg) => { setToastMsg(msg); setTimeout(() => setToastMsg(null), 4000); }; // Toast duration longer for reading
+
+            if (loading) return <SplashScreen onFinish={() => setLoading(false)} />;
+            if (!loggedIn) return <div className="phone-frame"><LoginScreen onLogin={() => setLoggedIn(true)} /></div>;
+
+            const renderContent = () => {
+                switch(activeTab) {
+                    case 'home': return <Dashboard usage={usage} setUsage={setUsage} cashbackData={cashbackData} setTab={setActiveTab} onOpenScanner={() => setShowScanner(true)} showToast={showToast} />;
+                    case 'action': return <Missions showToast={showToast} />;
+                    case 'donate': return <Donation cashbackData={cashbackData} onDonate={(amt) => setTotalDonated(prev => prev + amt)} showToast={showToast} />;
+                    case 'settings': return <Settings showToast={showToast} setLoggedIn={setLoggedIn} />;
+                    default: return null;
+                }
+            };
+
+            return (
+                <div className="phone-frame flex flex-col bg-gray-50">
+                    <div className="flex-1 overflow-y-auto">{renderContent()}</div>
+                    <nav className="bg-white border-t border-gray-200 px-6 py-3 flex justify-between items-center z-40 pb-safe">
+                        {[{ id: 'home', icon: 'Home', label: '홈' }, { id: 'action', icon: 'Gamepad2', label: '미션' }, { id: 'donate', icon: 'Heart', label: '기부' }, { id: 'settings', icon: 'User', label: 'MY' }].map(item => (
+                            <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex flex-col items-center space-y-1 transition-all ${activeTab === item.id ? 'text-orange-500 scale-105' : 'text-gray-400'}`}>
+                                <Icon name={item.icon} size={24} strokeWidth={activeTab === item.id ? 2.5 : 2} fill={activeTab === item.id && item.id !== 'donate' && item.id !== 'action' ? "currentColor" : "none"} />
+                                <span className="text-[10px] font-medium">{item.label}</span>
+                            </button>
+                        ))}
+                    </nav>
+                    <AnimatePresence>
+                        {toastMsg && <Toast message={toastMsg} onClose={() => setToastMsg(null)} />}
+                        {showScanner && <BillScanner onClose={() => setShowScanner(false)} onScanComplete={handleScanComplete} />}
+                    </AnimatePresence>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
